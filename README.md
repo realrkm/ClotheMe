@@ -13,7 +13,7 @@
   <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.0.21-191716?style=for-the-badge&logo=kotlin&logoColor=B8955A" />
   <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-191716?style=for-the-badge&logo=jetpackcompose&logoColor=B8955A" />
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-Python%203.12+-191716?style=for-the-badge&logo=fastapi&logoColor=B8955A" />
-  <img alt="PyTorch" src="https://img.shields.io/badge/VTON-Fal.ai%20%7C%20Replicate%20%7C%20PyTorch-191716?style=for-the-badge&logo=pytorch&logoColor=B8955A" />
+  <img alt="VTON" src="https://img.shields.io/badge/VTON-Fal.ai%20%7C%20Gemini%20%7C%20Replicate%20%7C%20HF%20%7C%20CUDA-191716?style=for-the-badge&logo=pytorch&logoColor=B8955A" />
 </p>
 
 ---
@@ -50,9 +50,11 @@ flowchart LR
     end
 
     subgraph Providers["Pluggable VTON Providers"]
-        FAL["Fal.ai (FASHN / CatVTON)"]
+        FAL["Fal.ai (FASHN v1.5)"]
+        GEM["Google Gemini (2.5 Flash Image)"]
         REP["Replicate (IDM-VTON)"]
-        GPU["Self-Hosted PyTorch CUDA Worker"]
+        HF["Hugging Face ZeroGPU"]
+        GPU["Self-Hosted CUDA / LAN Worker"]
     end
 
     UI --> CAM
@@ -63,7 +65,9 @@ flowchart LR
     NET -->|HTTPS Async Jobs| JOBS
     JOBS --> PIPE
     PIPE --> FAL
+    PIPE --> GEM
     PIPE --> REP
+    PIPE --> HF
     PIPE --> GPU
     JOBS --> STORE
 ```
@@ -89,7 +93,12 @@ flowchart LR
 
 ### 4. Layered AI Virtual Try-On Engine
 - **Sequential physical layering**: automatically sorts garments `Bottoms → Dress/Suit → Inner Top → Outerwear` so jackets always render *over* shirts.
-- **Pluggable providers**: Fal.ai (`fal-ai/fashn/tryon/v1.5`), Replicate (`IDM-VTON`), and a standalone **Self-Hosted PyTorch/Diffusers GPU Worker** (`backend/worker/gpu_worker.py`).
+- **5 Pluggable VTON Providers**:
+  - **Fal.ai (`fal`)**: `fal-ai/fashn/tryon/v1.5` — highest studio fidelity for fabric drape, logos, and collars.
+  - **Google Gemini (`gemini`)**: `gemini-2.5-flash-image` — photorealistic all-slot try-on (including shoes & accessories) via Google AI Studio.
+  - **Self-Hosted CUDA GPU Worker (`self_hosted`)**: PyTorch/Diffusers `CatVTON` / `IDM-VTON` via `backend/worker/Dockerfile.gpu` or free **Google Colab T4 GPU** (`backend/worker/ClotheMe_CUDA_GPU_Worker.ipynb`), with an automatic Local LAN CPU silhouette-fitting fallback on CPU-only PCs.
+  - **Replicate (`replicate`)**: Hosted `IDM-VTON` predictions API.
+  - **Hugging Face ZeroGPU (`huggingface`)**: Free-tier `yisol/IDM-VTON` Space via `gradio_client` (add free `HF_TOKEN` for higher quota).
 - **Honest progress & failure handling**: displays real backend stages (`Analyzing photograph` → `Detecting body position` → `Processing selected garments` → `Generating virtual outfit` → `Enhancing final image`) with real pass counters and cancellation—never fabricated percentages or fake static images.
 
 ### 5. Interactive Results & Live Preview Approximation
@@ -121,10 +130,10 @@ ClotheMe/
 │   ├── app/
 │   │   ├── api/                    # Health, garment extraction, async try-on job routes
 │   │   ├── models/                 # Strict Pydantic v2 schemas
-│   │   ├── providers/              # Pluggable Fal.ai, Replicate, Self-Hosted GPU adapters
+│   │   ├── providers/              # Fal.ai, Google Gemini, Replicate, HF ZeroGPU, Self-Hosted adapters
 │   │   └── services/               # Sequential layering pipeline, extractor, job manager, TTL store
-│   ├── worker/                     # Standalone PyTorch/Diffusers CUDA GPU worker + Dockerfile.gpu
-│   ├── tests/                      # Pytest unit & HTTP contract test suite
+│   ├── worker/                     # Standalone PyTorch CUDA / LAN CPU worker, Dockerfile.gpu & Colab notebook
+│   ├── tests/                      # Pytest unit & HTTP contract test suite (13 tests)
 │   ├── Dockerfile
 │   └── .env.example
 ├── docs/                           # API docs, APK build guide, testing guide, illustrations
@@ -146,20 +155,40 @@ cd backend
 python -m venv .venv
 .\.venv\Scripts\pip.exe install -r requirements.txt
 
-# Configure your VTON provider key (Fal.ai, Replicate, or Self-Hosted GPU Worker)
+# Configure your VTON provider in backend/.env
 copy .env.example .env
-# Edit .env and set FAL_KEY=<your-fal-key>
+# Set VTON_DEFAULT_PROVIDER=fal (with FAL_KEY), gemini (with GEMINI_API_KEY),
+# replicate (with REPLICATE_API_TOKEN), huggingface (with optional HF_TOKEN),
+# or self_hosted (with SELF_HOSTED_WORKER_URL).
+# Optional: set VTON_FORCE_DEFAULT_PROVIDER=true to switch providers server-side without rebuilding the APK.
 
-# Run tests
+# Run tests (13 tests)
 .\.venv\Scripts\pytest.exe -v
 
-# Start the API server
+# Start the API server on all LAN interfaces
 .\.venv\Scripts\uvicorn.exe app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 Interactive OpenAPI docs will be available at `http://localhost:8000/docs`.
 
-### 2. Build & Run the Android Application
+### 2. Connect Your Physical Android Phone (LAN or USB)
+
+> **Important:** The default `http://10.0.2.2:8000/` URL only works on the **Android Emulator**. On a **physical phone**, open **Profile → AI Processing Engine** in ClotheMe and use one of:
+- **Over Wi-Fi LAN**: `http://<YOUR_PC_LAN_IP>:8000/` (e.g., `http://192.168.100.12:8000/`), ensuring both devices are on the same Wi-Fi network.
+- **Over USB (Bypasses Windows Firewall)**: run `adb reverse tcp:8000 tcp:8000` on your PC, then set Backend Base URL to `http://127.0.0.1:8000/`.
+
+### 3. Self-Hosted NVIDIA CUDA GPU Worker (Colab T4 or Docker)
+
+- **Free Google Colab NVIDIA T4 GPU**: Upload [`backend/worker/ClotheMe_CUDA_GPU_Worker.ipynb`](backend/worker/ClotheMe_CUDA_GPU_Worker.ipynb) to Google Colab (*Runtime → T4 GPU*), run all cells, and paste the printed `https://....trycloudflare.com` URL into `SELF_HOSTED_WORKER_URL` in `backend/.env`.
+- **Dedicated CUDA GPU Server (RunPod / AWS / LAN GPU PC)**:
+  ```bash
+  cd backend
+  docker build -f worker/Dockerfile.gpu -t clotheme-gpu-worker .
+  docker run --gpus all -p 8001:8001 -e CLOTHEME_GPU_MODEL_ID=zhengchong/CatVTON clotheme-gpu-worker
+  ```
+- **CPU-Only LAN Fallback**: Running `uvicorn worker.gpu_worker:app --host 0.0.0.0 --port 8001` on a CPU-only PC automatically activates fast silhouette-aligned garment fitting (`CLOTHEME_ALLOW_CPU_FALLBACK=true`) with zero cloud dependencies (note: use a CUDA GPU or commercial API for photorealistic fabric drape).
+
+### 4. Build & Run the Android Application
 
 Requires **JDK 17** and **Android SDK API 35**.
 
