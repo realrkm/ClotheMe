@@ -33,9 +33,11 @@ async def create_tryon_job(
 ) -> TryOnJobResponse:
     registry = request.app.state.provider_registry
     job_manager = request.app.state.job_manager
+    settings = request.app.state.settings
 
+    effective_provider = None if settings.vton_force_default_provider else provider
     try:
-        selected_provider = registry.get(provider)
+        selected_provider = registry.get(effective_provider)
     except ProviderError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

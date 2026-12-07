@@ -17,11 +17,12 @@ def test_health_and_providers_report_missing_env_vars(tmp_settings):
         assert body["status"] == "ok"
         assert body["default_provider"] == "fal"
         providers = {p["name"]: p for p in body["providers"]}
-        assert set(providers.keys()) == {"fal", "replicate", "self_hosted"}
+        assert set(providers.keys()) == {"fal", "replicate", "self_hosted", "huggingface"}
         assert providers["fal"]["configured"] is False
         assert "FAL_KEY" in providers["fal"]["missing_configuration"]
         assert providers["replicate"]["configured"] is False
         assert "REPLICATE_API_TOKEN" in providers["replicate"]["missing_configuration"]
+        assert providers["huggingface"]["configured"] is True
 
 
 def test_unconfigured_provider_returns_503_instead_of_faking_ai(tmp_settings):

@@ -26,8 +26,14 @@ class Settings(BaseSettings):
     ephemeral_storage_dir: Path = Path("./ephemeral_storage")
     max_upload_mb: int = 15
 
-    # Default VTON provider: fal | replicate | self_hosted
+    # Default VTON provider: fal | replicate | self_hosted | huggingface
     vton_default_provider: str = "fal"
+    vton_force_default_provider: bool = False
+
+    # Hugging Face ZeroGPU Space (Free tier IDM-VTON)
+    hf_token: str = ""
+    hf_space_id: str = "yisol/IDM-VTON"
+    hf_denoise_steps: int = 30
 
     # Fal.ai
     fal_key: str = ""

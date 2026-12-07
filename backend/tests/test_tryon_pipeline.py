@@ -12,6 +12,7 @@ from app.models.schemas import CaptureMode, ClothingCategory, VtonSlot
 from app.providers.base import VtonPassRequest
 from app.providers.factory import ProviderRegistry
 from app.providers.fal_provider import FalVtonProvider
+from app.providers.huggingface_provider import HuggingFaceVtonProvider
 from app.providers.replicate_provider import ReplicateVtonProvider
 from tests.conftest import RecordingTestProvider, make_solid_png
 
@@ -167,3 +168,35 @@ async def test_replicate_provider_http_contract(tmp_settings):
         )
         assert res.image_bytes == fake_output
         assert res.provider_name == "replicate"
+
+
+@pytest.mark.asyncio
+async def test_huggingface_provider_contract_and_temp_cleanup(tmp_settings):
+    fake_output = make_solid_png(300, 400, (80, 140, 110))
+    seen = {}
+
+    def fake_predict(person_path, garment_path, description):
+        seen["person_exists"] = person_path.exists()
+        seen["garment_exists"] = garment_path.exists()
+        seen["description"] = description
+        seen["tmp_dir"] = person_path.parent
+        return fake_output
+
+    provider = HuggingFaceVtonProvider(tmp_settings, predict_fn=fake_predict)
+    res = await provider.generate_single_pass(
+        VtonPassRequest(
+            person_image_bytes=make_solid_png(),
+            garment_image_bytes=make_solid_png(),
+            category=ClothingCategory.SHIRT,
+            slot=VtonSlot.UPPER_BODY,
+            capture_mode=CaptureMode.UPPER_BODY,
+            garment_description="White linen shirt",
+        )
+    )
+    assert res.image_bytes == fake_output
+    assert res.provider_name == "huggingface"
+    assert seen["person_exists"] is True
+    assert seen["garment_exists"] is True
+    assert "White linen shirt" in seen["description"]
+    # Verify privacy temp directory was cleaned up immediately
+    assert not seen["tmp_dir"].exists()
