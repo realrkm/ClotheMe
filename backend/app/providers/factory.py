@@ -8,6 +8,7 @@ from app.config import Settings
 from app.models.schemas import ProviderStatus
 from app.providers.base import ProviderError, VtonProvider
 from app.providers.fal_provider import FalVtonProvider
+from app.providers.gemini_provider import GeminiVtonProvider
 from app.providers.huggingface_provider import HuggingFaceVtonProvider
 from app.providers.replicate_provider import ReplicateVtonProvider
 from app.providers.self_hosted_provider import SelfHostedVtonProvider
@@ -20,6 +21,7 @@ class ProviderRegistry:
         self.settings = settings
         self._providers: Dict[str, VtonProvider] = providers or {
             "fal": FalVtonProvider(settings),
+            "gemini": GeminiVtonProvider(settings),
             "replicate": ReplicateVtonProvider(settings),
             "self_hosted": SelfHostedVtonProvider(settings),
             "huggingface": HuggingFaceVtonProvider(settings),

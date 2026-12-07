@@ -26,9 +26,13 @@ class Settings(BaseSettings):
     ephemeral_storage_dir: Path = Path("./ephemeral_storage")
     max_upload_mb: int = 15
 
-    # Default VTON provider: fal | replicate | self_hosted | huggingface
+    # Default VTON provider: fal | gemini | replicate | self_hosted | huggingface
     vton_default_provider: str = "fal"
     vton_force_default_provider: bool = False
+
+    # Google Gemini Native Image Generation (Google AI Studio)
+    gemini_api_key: str = ""
+    gemini_image_model: str = "gemini-2.5-flash-image"
 
     # Hugging Face ZeroGPU Space (Free tier IDM-VTON)
     hf_token: str = ""

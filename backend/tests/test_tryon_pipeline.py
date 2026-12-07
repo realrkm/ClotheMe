@@ -12,6 +12,7 @@ from app.models.schemas import CaptureMode, ClothingCategory, VtonSlot
 from app.providers.base import VtonPassRequest
 from app.providers.factory import ProviderRegistry
 from app.providers.fal_provider import FalVtonProvider
+from app.providers.gemini_provider import GeminiVtonProvider
 from app.providers.huggingface_provider import HuggingFaceVtonProvider
 from app.providers.replicate_provider import ReplicateVtonProvider
 from tests.conftest import RecordingTestProvider, make_solid_png
@@ -223,3 +224,52 @@ def test_self_hosted_lan_cpu_worker_end_to_end():
         assert resp.headers["X-ClotheMe-Model"] == "local-lan-cpu-cv-v1"
         assert "Local LAN CPU" in resp.headers["X-ClotheMe-Warning"]
         assert len(resp.content) > 500
+
+
+@pytest.mark.asyncio
+async def test_gemini_provider_http_contract(tmp_settings):
+    import base64
+
+    tmp_settings.gemini_api_key = "AIza-test-key"
+    fake_output = make_solid_png(300, 400, (55, 95, 135))
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert "generativelanguage.googleapis.com" in str(request.url)
+        assert "key=AIza-test-key" in str(request.url)
+        body = json.loads(request.content)
+        assert body["generationConfig"]["responseModalities"] == ["IMAGE"]
+        assert len(body["contents"][0]["parts"]) == 3
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "inlineData": {
+                                        "mimeType": "image/png",
+                                        "data": base64.b64encode(fake_output).decode("ascii"),
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        provider = GeminiVtonProvider(tmp_settings, http_client=client)
+        res = await provider.generate_single_pass(
+            VtonPassRequest(
+                person_image_bytes=make_solid_png(),
+                garment_image_bytes=make_solid_png(),
+                category=ClothingCategory.JACKET,
+                slot=VtonSlot.OUTERWEAR,
+                capture_mode=CaptureMode.FULL_BODY,
+                garment_description="Charcoal wool blazer",
+            )
+        )
+        assert res.image_bytes == fake_output
+        assert res.provider_name == "gemini"
