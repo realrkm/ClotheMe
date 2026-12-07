@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path name="wardrobe" path="wardrobe/" />
+    <files-path name="captures" path="captures/" />
+    <files-path name="results" path="results/" />
+    <cache-path name="shared" path="." />
+</paths>

@@ -1,0 +1,32 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Python / Backend
+backend/.venv/
+backend/__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+backend/.env
+backend/ephemeral_storage/
+.coverage
+
+# Android / Gradle
+android/.gradle/
+android/local.properties
+android/build/
+android/*/build/
+android/*/*/build/
+android/app/release/
+*.iml
+*.hprof
+*.jks
+*.keystore
+signing.properties
+
+# Release binaries (distributed via GitHub Releases / local releases/ folder)
+releases/*.apk
