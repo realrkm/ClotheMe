@@ -71,7 +71,8 @@ class SelfHostedVtonProvider(VtonProvider):
 
         own_client = self._external_client is None
         client = self._external_client or httpx.AsyncClient(
-            timeout=self.settings.self_hosted_timeout_seconds
+            timeout=self.settings.self_hosted_timeout_seconds,
+            trust_env=False,
         )
         try:
             resp = await client.post(endpoint, files=files, data=data, headers=headers)
@@ -79,10 +80,15 @@ class SelfHostedVtonProvider(VtonProvider):
                 raise ProviderError(
                     f"Self-hosted GPU worker error ({resp.status_code}): {resp.text[:300]}"
                 )
+            warnings = []
+            worker_warning = resp.headers.get("X-ClotheMe-Warning")
+            if worker_warning:
+                warnings.append(worker_warning)
             return VtonPassResult(
                 image_bytes=resp.content,
                 provider_name=self.name,
                 model_used=resp.headers.get("X-ClotheMe-Model", "self-hosted-catvton"),
+                warnings=warnings,
             )
         finally:
             if own_client:

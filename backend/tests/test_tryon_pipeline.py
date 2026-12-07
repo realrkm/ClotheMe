@@ -200,3 +200,26 @@ async def test_huggingface_provider_contract_and_temp_cleanup(tmp_settings):
     assert "White linen shirt" in seen["description"]
     # Verify privacy temp directory was cleaned up immediately
     assert not seen["tmp_dir"].exists()
+
+
+def test_self_hosted_lan_cpu_worker_end_to_end():
+    from worker.gpu_worker import app as worker_app
+
+    with TestClient(worker_app) as client:
+        health = client.get("/health")
+        assert health.status_code == 200
+        assert health.json()["status"] == "ok"
+
+        resp = client.post(
+            "/infer",
+            files=[
+                ("person_image", ("person.png", make_solid_png(400, 600, (220, 215, 210)), "image/png")),
+                ("garment_image", ("shirt.png", make_solid_png(220, 260, (30, 60, 120)), "image/png")),
+            ],
+            data={"slot": "upper_body", "category": "shirt", "capture_mode": "full_body"},
+        )
+        assert resp.status_code == 200
+        assert resp.headers["content-type"] == "image/png"
+        assert resp.headers["X-ClotheMe-Model"] == "local-lan-cpu-cv-v1"
+        assert "Local LAN CPU" in resp.headers["X-ClotheMe-Warning"]
+        assert len(resp.content) > 500
